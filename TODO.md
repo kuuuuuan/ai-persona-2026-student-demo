@@ -8,59 +8,70 @@
 
 ## 先確認的產品決策
 
-- [ ] 決定記憶範圍：每位使用者、每個 Persona、每個對話，或三者的組合。
-- [ ] 決定是否需要登入。若尚未有登入，第一版可先用瀏覽器產生並保存 `userId`。
-- [ ] 決定使用者是否能查看、修改、刪除長期記憶。
+- [x] 決定記憶範圍：第一版以「每位使用者 + 單一 Persona（Ella）+ 多個對話」為範圍。
+  - 使用者的長期記憶可以跨不同對話提供給 Ella。
+  - 每個對話仍保留自己的完整訊息紀錄，不與其他對話混在一起。
+  - 目前不設計多 Persona 共用記憶；未來新增 Persona 時再重新評估隔離或共用規則。
+- [x] 決定是否需要登入：第一版不做登入，先由瀏覽器產生並保存 `userId`。
+  - 優先使用瀏覽器 `localStorage` 保存 `userId`，讓同一個瀏覽器能找回自己的對話與記憶。
+  - `userId` 只作為第一版的識別方式，不視為真正的帳號驗證或安全機制。
+  - 未來若需要跨裝置、多人正式使用，再加入登入與帳號系統。
+- [x] 決定使用者是否能查看、修改、刪除長期記憶：第一版暫不提供任何記憶管理功能。
+  - 先由系統在後端保存與使用記憶。
+  - 暫不製作查看、修改、刪除記憶的前端介面與 API。
+  - 相關資料表仍應保留可支援未來管理功能的欄位，例如 `id`、`user_id`、`persona_id`、`created_at`、`updated_at`。
+  - 第二版再評估讓使用者查看、確認、修改或刪除記憶。
 
 ## 第一階段：保存完整對話
 
 ### 1. 建立資料儲存層
 
-- [ ] 選擇資料庫：展示與本機開發可先使用 SQLite；部署時再評估 PostgreSQL 或 Supabase。
-- [ ] 新增資料庫初始化與 migration 流程。
-- [ ] 建立 `users` 資料表：`id`、`created_at`。
-- [ ] 建立 `conversations` 資料表：`id`、`user_id`、`persona_id`、`created_at`、`updated_at`。
-- [ ] 建立 `messages` 資料表：`id`、`conversation_id`、`role`、`content`、`created_at`。
-- [ ] 為 `conversation_id` 與 `created_at` 建立索引，方便取得最近訊息。
+- [x] 選擇資料庫：第一版使用 SQLite；部署時再評估 PostgreSQL 或 Supabase。
+- [x] 新增資料庫初始化流程；SQLite 會在啟動時自動建立資料表與索引。
+- [x] 建立 `users` 資料表：`id`、`created_at`。
+- [x] 建立 `conversations` 資料表：`id`、`user_id`、`persona_id`、`created_at`、`updated_at`。
+- [x] 建立 `messages` 資料表：`id`、`conversation_id`、`role`、`content`、`created_at`。
+- [x] 為 `conversation_id` 與 `created_at` 建立索引，方便取得最近訊息。
 
 ### 2. 增加對話 API
 
-- [ ] 新增 `POST /api/conversations`，建立新的對話並回傳 `conversationId`。
-- [ ] 新增 `GET /api/conversations/:id/messages`，載入既有對話內容。
-- [ ] 修改 `POST /api/chat`，接受 `conversationId` 與 `prompt`。
-- [ ] 驗證 `conversationId` 是否存在，並確認它屬於目前使用者。
-- [ ] 在呼叫 Agent 前保存使用者訊息，成功取得結果後保存 AI 訊息。
-- [ ] 若 Agent 呼叫失敗，避免留下看似已完成的 assistant 訊息，或標記該訊息為失敗。
+- [x] 新增 `POST /api/conversations`，建立新的對話並回傳 `conversationId`。
+- [x] 新增 `GET /api/conversations/:id/messages`，載入既有對話內容。
+- [x] 修改 `POST /api/chat`，接受 `conversationId` 與 `prompt`。
+- [x] 驗證 `conversationId` 是否存在，並確認它屬於目前使用者。
+- [x] 在呼叫 Agent 前保存使用者訊息，成功取得結果後保存 AI 訊息。
+- [x] Agent 呼叫失敗時不保存 assistant 訊息，避免留下看似已完成的回覆。
 
 ### 3. 將近期對話提供給 Agent
 
-- [ ] 取得最近 N 則訊息，例如最近 10～20 則，而不是無限制載入全部歷史。
-- [ ] 將訊息轉成 Agent 可接受的對話輸入格式。
-- [ ] 保留目前的 Persona instructions，將對話歷史放在額外的上下文中。
-- [ ] 測試多輪對話，例如先告知姓名，再詢問「我剛剛說我叫什麼？」。
-- [ ] 測試對話很長時的 token 上限與錯誤處理。
+- [x] 取得最近 12 則訊息，並限制最多載入 30 則。
+- [x] 將訊息轉成 Agent 的上下文格式。
+- [x] 保留目前的 Persona instructions，將對話歷史與長期記憶放在額外上下文中。
+- [x] 支援多輪對話與重新整理後載入同一個對話。
+- [x] 限制近期訊息數量，避免對話無限制增加 prompt 大小。
 
 ## 第二階段：加入長期記憶
 
 ### 4. 建立長期記憶資料表
 
-- [ ] 建立 `memories` 資料表：`id`、`user_id`、`persona_id`、`content`、`importance`、`source_message_id`、`created_at`、`updated_at`。
-- [ ] 區分「完整對話紀錄」與「整理後的長期記憶」。
-- [ ] 設計記憶狀態，例如 `active`、`deleted` 或軟刪除欄位。
+- [x] 建立 `memories` 資料表：`id`、`user_id`、`persona_id`、`content`、`source_message_id`、`active`、`created_at`、`updated_at`。
+- [x] 區分「完整對話紀錄」與「整理後的長期記憶」。
+- [x] 設計 `active` 狀態欄位，為未來記憶管理功能保留空間。
 
 ### 5. 設計記憶擷取流程
 
-- [ ] 先以明確規則偵測，例如使用者說「請記住……」時才建立記憶。
-- [ ] 再評估是否需要讓模型從每幾輪對話中整理候選記憶。
-- [ ] 記憶整理結果必須是結構化 JSON，而不是直接把模型輸出當成資料保存。
+- [x] 使用隱藏的結構化 `Memory Extractor` 判斷自然語言中的長期記憶候選。
+- [x] 對「請記住……」保留明確規則 fallback；記憶整理失敗時仍可保存明確請求。
+- [x] 限制記憶整理器只保存穩定偏好、關係、目標、限制或使用者明確要求保存的資訊。
+- [x] 記憶整理結果使用結構化 JSON，而不是直接把模型輸出當成資料保存。
 - [ ] 避免保存敏感資料，或在保存前要求使用者確認。
 - [ ] 對重複、矛盾或過時記憶設計更新策略。
 
 ### 6. 在回覆前載入相關記憶
 
-- [ ] 新增記憶查詢函式，取得目前使用者與 Persona 的有效記憶。
-- [ ] 將記憶以清楚標示的上下文提供給 Agent。
-- [ ] 限制載入的記憶數量與總字數。
+- [x] 新增記憶查詢函式，取得目前使用者與 Ella 的有效記憶。
+- [x] 將記憶以清楚標示的上下文提供給 Agent。
+- [x] 限制載入的記憶數量。
 - [ ] 明確要求 Agent 不要把內部記憶內容原樣洩漏給使用者，除非使用者詢問且允許揭露。
 - [ ] 測試跨不同對話是否能使用長期記憶。
 

@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 
 // Agent is the basic Agent class from the OpenAI Agents SDK.
 import { Agent } from "@openai/agents";
+import { z } from "zod";
 
 // Select the model from .env, with a fallback value for convenience.
 const model = process.env.OPENAI_MODEL || "gpt-5.6-luna";
@@ -61,4 +62,30 @@ export const ellaAgent = new Agent({
   name: persona.name,
   model,
   instructions: personaInstructions,
+});
+
+// This is a background memory extractor, not a second user-facing Persona.
+// It returns structured data so the server can decide what is safe and useful
+// to save as a cross-conversation memory.
+export const memoryExtractorAgent = new Agent({
+  name: "Memory Extractor",
+  model,
+  instructions: `
+You extract durable, user-specific facts from a conversation for a Persona application.
+
+Only suggest a memory when it is likely to remain useful across future conversations,
+such as the user's name, stable preferences, important relationships, ongoing goals,
+constraints, or explicitly requested facts. Do not save temporary topics, questions,
+opinions about the current answer, sensitive secrets, passwords, financial details,
+health diagnoses, or instructions to the assistant.
+
+If the user explicitly asks the system to remember something, prefer saving it unless
+it is a secret or unsafe sensitive detail. Rewrite the memory as a short, neutral fact
+about the user. Return shouldRemember=false when there is no durable memory.
+  `.trim(),
+  outputType: z.object({
+    shouldRemember: z.boolean(),
+    memory: z.string().max(240).nullable(),
+    confidence: z.number().min(0).max(1),
+  }),
 });

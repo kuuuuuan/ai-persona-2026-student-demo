@@ -1,16 +1,9 @@
-// Front-end logic for the AI Persona demo.
-//
-// This file runs in the browser. Its main jobs are:
-// 1. find and update HTML elements,
-// 2. load Persona data from the server,
-// 3. send interview questions to the server,
-// 4. display the conversation and interface states.
+// Front-end logic for the AI Persona memory demo.
 
-// querySelector() finds an element in index.html using a CSS selector.
-// Keeping these references here makes it easy to update the interface later.
 const form = document.querySelector("#chatForm");
 const input = document.querySelector("#promptInput");
 const sendButton = document.querySelector("#sendButton");
+const newConversationButton = document.querySelector("#newConversationButton");
 const conversation = document.querySelector("#conversation");
 const portrait = document.querySelector("#personaPortrait");
 const status = document.querySelector("#personaStatus");
@@ -21,30 +14,36 @@ const personaSummary = document.querySelector("#personaSummary");
 const initialAvatar = document.querySelector("#initialAvatar");
 const initialAuthor = document.querySelector("#initialAuthor");
 const initialMessage = document.querySelector("#initialMessage");
+const initialConversationMessage = conversation.firstElementChild;
 
-// These variables hold data that is loaded after the page starts.
-// "let" is used because their values will change later.
+const userStorageKey = "ai-persona-user-id";
 let persona = null;
 let personaImage = "";
+let userId = localStorage.getItem(userStorageKey);
+let conversationId = null;
 
-// Move the conversation window to the newest message.
+function conversationStorageKey() {
+  return `ai-persona-conversation-${userId}`;
+}
+
+if (!userId) {
+  userId = `user_${crypto.randomUUID()}`;
+  localStorage.setItem(userStorageKey, userId);
+}
+
 function scrollToLatest() {
   conversation.scrollTop = conversation.scrollHeight;
 }
 
-// Automatically grow the textarea as the user types, up to 140 px.
 function resizeInput() {
   input.style.height = "auto";
   input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
 }
 
-// Create one chat message using DOM elements rather than inserting raw HTML.
-// The function receives one object argument and uses destructuring to read it.
 function createMessage({ author, text, type, thinking = false }) {
   const row = document.createElement("article");
   row.className = `message-row ${type}-message-row`;
 
-  // Persona messages include an avatar. User messages do not.
   if (type === "persona") {
     const avatar = document.createElement("img");
     avatar.className = "message-avatar";
@@ -63,8 +62,6 @@ function createMessage({ author, text, type, thinking = false }) {
   const bubble = document.createElement("div");
   bubble.className = `message-bubble ${type === "persona" ? "persona-bubble" : "user-bubble"}`;
   if (thinking) bubble.classList.add("thinking-bubble");
-
-  // textContent displays text safely without interpreting it as HTML.
   bubble.textContent = text;
 
   block.append(authorLabel, bubble);
@@ -72,69 +69,128 @@ function createMessage({ author, text, type, thinking = false }) {
   conversation.appendChild(row);
   scrollToLatest();
 
-  // Return references so the caller can update this message later.
   return { row, bubble };
 }
 
-// Update the interface while a request is waiting for the AI response.
 function setThinking(isThinking) {
   status.classList.toggle("is-thinking", isThinking);
   statusText.textContent = isThinking
     ? `${persona?.name || "Persona"} is thinking...`
     : "Ready to chat";
-
-  // Disable input while one request is being processed.
   input.disabled = isThinking;
   sendButton.disabled = isThinking;
+  newConversationButton.disabled = isThinking;
 }
 
-// Load the public Persona profile from our own Express server.
-// fetch() is the browser API used for HTTP requests.
-async function loadPersona() {
-  const response = await fetch("/api/persona");
+function resetConversationView() {
+  conversation.replaceChildren(initialConversationMessage);
+  initialMessage.textContent = `Hi, I’m ${persona.name}. Nice to meet you. What would you like to ask me?`;
+}
 
-  if (!response.ok) {
-    throw new Error("Could not load persona profile.");
+function renderSavedMessages(messages) {
+  resetConversationView();
+
+  for (const message of messages) {
+    createMessage({
+      author: message.role === "user" ? "You" : persona.name,
+      text: message.content,
+      type: message.role === "user" ? "user" : "persona",
+    });
+  }
+}
+
+async function createConversation() {
+  const response = await fetch("/api/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId }),
+  });
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.error || "Could not create conversation.");
+  conversationId = data.conversationId;
+  localStorage.setItem(conversationStorageKey(), conversationId);
+}
+
+async function loadConversation() {
+  if (!conversationId) return;
+
+  const response = await fetch(
+    `/api/conversations/${encodeURIComponent(conversationId)}/messages?userId=${encodeURIComponent(userId)}`,
+  );
+  const data = await response.json();
+
+  if (!response.ok) throw new Error(data.error || "Could not load conversation.");
+  renderSavedMessages(data.messages);
+}
+
+async function initializeConversation() {
+  conversationId = localStorage.getItem(conversationStorageKey());
+
+  if (conversationId) {
+    try {
+      await loadConversation();
+      return;
+    } catch {
+      localStorage.removeItem(conversationStorageKey());
+    }
   }
 
-  // response.json() converts the JSON response into a JavaScript object.
+  await createConversation();
+  renderSavedMessages([]);
+}
+
+async function startNewConversation() {
+  if (!persona || newConversationButton.disabled) return;
+
+  newConversationButton.disabled = true;
+  statusText.textContent = "Starting a new conversation...";
+
+  try {
+    await createConversation();
+    renderSavedMessages([]);
+    input.focus();
+  } catch (error) {
+    statusText.textContent = error.message;
+  } finally {
+    newConversationButton.disabled = false;
+  }
+}
+
+async function loadPersona() {
+  const response = await fetch("/api/persona");
+  if (!response.ok) throw new Error("Could not load persona profile.");
+
   persona = await response.json();
   personaImage = persona.image;
-
-  // Fill the interface with data received from the Persona JSON on the server.
   document.title = `AI Persona — ${persona.name}`;
   personaName.textContent = persona.name;
   personaMeta.textContent = `${persona.age} years old · ${persona.job}`;
   personaSummary.textContent = `${persona.personality}. Interests: ${persona.interests.join(", ")}.`;
-
   portrait.src = personaImage;
   portrait.alt = `Portrait of ${persona.name}`;
   initialAvatar.src = personaImage;
   initialAuthor.textContent = persona.name;
   initialMessage.textContent = `Hi, I’m ${persona.name}. Nice to meet you. What would you like to ask me?`;
-
   input.placeholder = `Ask ${persona.name} something...`;
+
+  await initializeConversation();
   statusText.textContent = "Ready to chat";
   input.disabled = false;
   sendButton.disabled = false;
+  newConversationButton.disabled = false;
   input.focus();
 }
 
-// Send one interview question to the backend and display the response.
 async function submitPrompt() {
   const prompt = input.value.trim();
-
-  // Stop if the prompt is empty, a request is already running,
-  // or Persona data has not finished loading.
-  if (!prompt || sendButton.disabled || !persona) return;
+  if (!prompt || sendButton.disabled || !persona || !conversationId) return;
 
   createMessage({ author: "You", text: prompt, type: "user" });
-
   input.value = "";
   resizeInput();
   setThinking(true);
 
-  // Add a temporary message that will later be replaced by the AI response.
   const thinkingMessage = createMessage({
     author: persona.name,
     text: "Thinking...",
@@ -143,47 +199,35 @@ async function submitPrompt() {
   });
 
   try {
-    // POST sends data to the server. JSON.stringify() converts a JavaScript
-    // object into JSON text for the HTTP request body.
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ prompt }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, conversationId, prompt }),
     });
-
     const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.error || "Chat request failed.");
-    }
+    if (!response.ok) throw new Error(data.error || "Chat request failed.");
 
-    // Replace the temporary Thinking message with the real Agent response.
+    conversationId = data.conversationId;
     thinkingMessage.bubble.classList.remove("thinking-bubble");
     thinkingMessage.bubble.textContent = data.response;
   } catch (error) {
-    // Network errors and server errors are both handled here.
     thinkingMessage.bubble.classList.remove("thinking-bubble");
     thinkingMessage.bubble.textContent = `Sorry, I couldn’t respond just now. ${error.message}`;
   } finally {
-    // finally runs whether the request succeeded or failed.
     setThinking(false);
     input.focus();
     scrollToLatest();
   }
 }
 
-// Prevent the browser's normal form submission and use our JavaScript function.
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   submitPrompt();
 });
 
-// Resize the textarea whenever its content changes.
+newConversationButton.addEventListener("click", startNewConversation);
 input.addEventListener("input", resizeInput);
-
-// Enter sends a message. Shift + Enter keeps the normal newline behavior.
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -191,12 +235,10 @@ input.addEventListener("keydown", (event) => {
   }
 });
 
-// The interface starts disabled because Persona data has not loaded yet.
 input.disabled = true;
 sendButton.disabled = true;
+newConversationButton.disabled = true;
 
-// Start loading Persona data as soon as this script runs.
-// If loading fails, show the error in the interface instead of crashing silently.
 loadPersona().catch((error) => {
   statusText.textContent = "Persona unavailable";
   initialMessage.textContent = error.message;

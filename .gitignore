@@ -6,6 +6,13 @@
 # Node.js dependencies
 node_modules/
 
+# Local SQLite data
+data/
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

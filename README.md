@@ -8,10 +8,10 @@ This is the student starter project for the Creative Product Design course. It i
 
 1. **Clone and run** this project on your own computer.
 2. **Publish your own copy** to a new GitHub repository.
-3. Use **AI-assisted coding** to give Ella **session memory**, so she can recall earlier messages in the same conversation.
+3. Use **AI-assisted coding** to give Ella persistent conversation memory.
 4. **Extend the Persona creatively** and demonstrate how your design changes its behavior.
 
-Start by confirming the original version works. **Do not add memory before testing the original behavior.**
+This version includes SQLite-backed conversation storage, browser-based user identification, recent conversation context, and a small first version of long-term memory.
 
 ## Before you begin
 
@@ -67,6 +67,8 @@ Open **http://localhost:3000** in your browser. You should see Ella and be able 
 
 Keep the terminal open while using the website. Press **Ctrl+C** in the terminal to stop the server. To run the terminal demos below, use a second terminal or stop the server first.
 
+On the first run, the server creates `data/persona.sqlite` automatically. SQLite is an embedded database, so this project does not require a MySQL, PostgreSQL, or Supabase account. The database files are local and excluded from Git by `.gitignore`.
+
 ## 4. Explore the three terminal demos
 
 These scripts are retained as independent teaching demonstrations. Run them from the project root after installing dependencies and configuring .env.
@@ -98,24 +100,37 @@ These steps publish the **source code** to GitHub; they do not deploy a public w
 
 Before every push, review changed files and confirm that **.env and your API key are not included**.
 
-## 6. Challenge: give Ella session memory
+## 6. How memory works
 
-The original app intentionally has **no conversation memory**. The browser displays earlier messages, but the server currently sends **only the newest prompt** to the Agent. Try this before changing any code:
+The browser creates a random `userId` once and stores it in `localStorage`. This is a local identifier, not a login or security system. Each browser can therefore recover its own conversations on refresh.
+
+The Express server stores data in four SQLite tables:
+
+| Table | Purpose |
+| --- | --- |
+| `users` | Browser-level user identifiers. |
+| `conversations` | Separate conversation sessions for the single Ella Persona. |
+| `messages` | Complete user and assistant messages. |
+| `memories` | Long-term facts explicitly shared by the user. |
+
+For each chat request, the server:
+
+1. Checks the `userId` and `conversationId`.
+2. Saves the new user message.
+3. Loads the recent messages in that conversation.
+4. Loads the user's active memories for Ella.
+5. Sends that context to the Persona Agent.
+6. Saves Ella's response.
+
+Long-term memory uses a hybrid design. Every message is stored and recent messages are always used for same-conversation context. After Ella responds, a hidden structured-output `Memory Extractor` reviews the turn and decides whether it contains a durable user fact, preference, relationship, goal, or constraint. It does not appear as a second Persona in the interface. Explicit requests such as `請記住` still have a deterministic fallback if the extractor is unavailable. There is no memory-management UI or public memory-editing API yet; this is the first-version product decision.
+
+Try this after starting the server:
 
 > User: I have a dog named Cookie.
 >
 > User: What is my dog's name?
 
-Today, the second request does not automatically contain the first one. Your task is to use **Copilot, Codex, or another AI-assisted coding tool** to design and implement **session memory**: Ella should use previous turns in the **same conversation** when responding.
-
-**Minimum acceptance criteria:**
-
-- Ella correctly answers the two-turn Cookie test in one conversation.
-- Earlier messages are actually provided to the Agent or otherwise carried through an appropriate conversation mechanism; showing old messages only in the browser does not count.
-- Conversations from different users or sessions do not accidentally share one global history.
-- The original web chat still works after your changes.
-
-Start by asking your coding assistant to **inspect `src/index.js` and `public/app.js`, propose an implementation plan, then make changes**. Test the result rather than assuming generated code is correct. Persistent memory across browser sessions is an **optional extension**, not a requirement for the first challenge.
+Ella should answer using the earlier turn. To test persistent storage, refresh the page and continue the same browser session. Use **New conversation** to start a separate conversation; long-term facts can still be available to Ella because the first version scopes them to the browser user and Persona.
 
 Commit and push your working result:
 
@@ -140,12 +155,15 @@ Explain what you changed, why you chose it, and how you verified the behavior. C
 public/
   index.html             Browser page
   style.css              Visual design
-  app.js                 Front-end chat interaction
+  app.js                 Front-end chat interaction and local user ID
   assets/                Persona images
 src/
-  index.js               Express server and /api endpoints
-  agent.js               Minimal Agent and Persona Agent instructions
+  index.js               Express server, memory logic, and /api endpoints
+  agent.js               Ella instructions and structured memory extractor
+  database.js            SQLite schema and data-access functions
   personas/001.json      Ella's profile and behavior guidance
+data/
+  persona.sqlite         Local SQLite database (created at runtime; not committed)
 scripts/
   test-openai.js         API connectivity demo
   prompt-openai.js       Direct Responses API demo
@@ -154,6 +172,7 @@ scripts/
 .gitignore               Excludes secrets and local dependencies
 package.json             Dependencies and npm scripts
 package-lock.json        Dependency lockfile
+TODO.md                  Product decisions and future work
 ~~~
 
 Persona identity, interests, and behavior guidelines live in **src/personas/001.json**. **src/agent.js** turns this data into Agent instructions. The back end in **src/index.js** handles requests to OpenAI; **public/app.js** controls the browser conversation.
@@ -165,6 +184,8 @@ Persona identity, interests, and behavior guidelines live in **src/personas/001.
 - **Missing OPENAI_API_KEY:** check that a real **.env** file exists in the project root.
 - **Authentication, quota, or model error:** confirm your API key, billing/credits, and access to the configured model.
 - **Cannot open the page:** make sure `npm start` is still running and check the URL and port shown in the terminal.
-- **Memory seems to work only in the interface:** inspect the requests to `/api/chat` and confirm earlier turns reach the Agent.
+- **Memory seems to work only in the interface:** check that `data/persona.sqlite` exists, that the browser is preserving its `userId` and conversation ID in `localStorage`, and that `/api/chat` receives both IDs.
+- **Need to start over:** click **New conversation**. This creates a separate conversation while retaining the browser-level user identity.
+- **Need to reset local demo data:** stop the server, remove the local `data/` folder, and restart. This removes all locally stored conversations and memories for this project.
 
 Do not publish API keys, personal interview data, or material you do not have permission to distribute.
