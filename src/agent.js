@@ -7,8 +7,8 @@
 // Load environment variables from .env.
 import "dotenv/config";
 
-// readFileSync() lets Node.js read the Persona JSON file from disk.
-import { readFileSync } from "node:fs";
+// readFileSync() loads Persona profiles; readdirSync() discovers all profiles.
+import { readdirSync, readFileSync } from "node:fs";
 
 // Agent is the basic Agent class from the OpenAI Agents SDK.
 import { Agent } from "@openai/agents";
@@ -24,45 +24,81 @@ export const minimalAgent = new Agent({
   model,
 });
 
-// Load the Persona as structured data from JSON.
-// new URL(..., import.meta.url) creates a path relative to this JavaScript file,
-// so the code works even if the project is started from a different directory.
-export const persona = JSON.parse(
-  readFileSync(new URL("./personas/001.json", import.meta.url), "utf8")
-);
+const personaDirectory = new URL("./personas/", import.meta.url);
 
-// Convert the behavior_guidance array into a bullet-list string.
-// map() transforms each array item, then join() combines them with line breaks.
-const behaviorGuidance = persona.behavior_guidance
-  .map((item) => `- ${item}`)
-  .join("\n");
+export const personas = readdirSync(personaDirectory)
+  .filter((fileName) => fileName.endsWith(".json"))
+  .sort()
+  .map((fileName) =>
+    JSON.parse(readFileSync(new URL(fileName, personaDirectory), "utf8"))
+  );
 
-// Build the Agent instructions from Persona data.
-// Template literals (`...`) allow JavaScript values to be inserted with ${...}.
-//
-// An important design idea here is separation:
-// Persona information lives in JSON, while this code decides how that data is
-// translated into instructions for the language model.
-const personaInstructions = `
-You are ${persona.name}.
-You are ${persona.age} years old, ${persona.gender}, ${persona.marital_status}, and work as a ${persona.job}.
-Your personality is described as: ${persona.personality}.
-Your interests include: ${persona.interests.join(", ")}.
+const personasById = new Map(personas.map((profile) => [profile.id, profile]));
+
+export const DEFAULT_PERSONA_ID = "001";
+export const persona = getPersonaById(DEFAULT_PERSONA_ID);
+
+if (!persona) {
+  throw new Error(`Default Persona "${DEFAULT_PERSONA_ID}" was not found.`);
+}
+
+export function getPersonaById(personaId) {
+  return personasById.get(personaId);
+}
+
+function buildPersonaInstructions(profile) {
+  const behaviorGuidance = profile.behavior_guidance
+    .map((item) => `- ${item}`)
+    .join("\n");
+  const personalDetails = [
+    profile.age ? `${profile.age} years old` : null,
+    profile.gender,
+    profile.marital_status,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const interests = Array.isArray(profile.interests) && profile.interests.length
+    ? `Your interests include: ${profile.interests.join(", ")}.`
+    : "";
+  const shopSpecialties = Array.isArray(profile.shop_specialties) && profile.shop_specialties.length
+    ? `Your shop specialties include: ${profile.shop_specialties.join(", ")}.`
+    : "";
+
+  return `
+You are ${profile.name}.
+${personalDetails ? `Your profile: ${personalDetails}.` : ""}
+Your work: ${profile.job}.
+Your personality is described as: ${profile.personality}.
+${interests}
+${shopSpecialties}
 
 Behavior guidance:
 ${behaviorGuidance}
 
-Respond naturally in first person as ${persona.name}. Stay consistent with this profile and answer from your own personal point of view rather than as a generic AI assistant.
-`.trim();
+Respond naturally in first person as ${profile.name}. Stay consistent with this profile and answer from your own personal point of view rather than as a generic AI assistant.
+  `.trim();
+}
 
-// Create the actual Persona Agent.
-// The same Agent class is used as above, but this time it receives instructions
-// generated from the Persona JSON.
-export const ellaAgent = new Agent({
-  name: persona.name,
-  model,
-  instructions: personaInstructions,
-});
+export const personaAgents = new Map(
+  personas.map((profile) => [
+    profile.id,
+    new Agent({
+      name: profile.name,
+      model,
+      instructions: buildPersonaInstructions(profile),
+    }),
+  ]),
+);
+
+export function getPersonaAgent(personaId) {
+  const agent = personaAgents.get(personaId);
+  if (!agent) {
+    throw new Error(`No Agent is configured for Persona "${personaId}".`);
+  }
+  return agent;
+}
+
+export const ellaAgent = getPersonaAgent(DEFAULT_PERSONA_ID);
 
 // This is a background memory extractor, not a second user-facing Persona.
 // It returns structured data so the server can decide what is safe and useful

@@ -1,6 +1,6 @@
 # AI Persona 2026 — Student Demo
 
-This is the student starter project for the Creative Product Design course. It includes a working AI Persona named **Ella**, an OpenAI Agent, a small Express server, and a browser-based chat interface.
+This is the student starter project for the Creative Product Design course. It includes two selectable AI Personas—**Ella** and **秀珠阿姨**—OpenAI Agents, a small Express server, and a browser-based chat interface.
 
 **Learning goal:** design an AI's behavior by changing its surrounding application, instructions, and context — without retraining the underlying language model.
 
@@ -11,7 +11,7 @@ This is the student starter project for the Creative Product Design course. It i
 3. Use **AI-assisted coding** to give Ella persistent conversation memory.
 4. **Extend the Persona creatively** and demonstrate how your design changes its behavior.
 
-This version includes SQLite-backed conversation storage, browser-based user identification, recent conversation context, and a small first version of long-term memory.
+This version includes SQLite-backed conversation storage, browser-based user identification, recent conversation context, and a small first version of long-term memory scoped to each selected Persona.
 
 ## Before you begin
 
@@ -109,7 +109,7 @@ The Express server stores data in four SQLite tables:
 | Table | Purpose |
 | --- | --- |
 | `users` | Browser-level user identifiers. |
-| `conversations` | Separate conversation sessions for the single Ella Persona. |
+| `conversations` | Separate conversation sessions for each selected Persona. |
 | `messages` | Complete user and assistant messages. |
 | `memories` | Long-term facts explicitly shared by the user. |
 
@@ -163,19 +163,41 @@ Explain what you changed, why you chose it, and how you verified the behavior. C
 
 **Implementation and validation:** Generalized the shopping guidance to cover all product types while retaining Ella's fashion expertise for clothing. She now focuses on the concrete need, relevant alternatives or costs, and one focused question at a time, with a clear but gentle recommendation when the need is unclear. Existing guidance for natural, unformatted chat and occasional emojis remains in place. The existing Agent instruction builder passes the profile and guidance through to Ella. Syntax and module-load checks confirmed the revised guidance is present in Ella's assembled Agent instructions. Live conversational checks still require running the app with an available OpenAI API key.
 
+### Approved design: add 秀珠阿姨, a Taiwanese breakfast-shop persona
+
+**Design idea:** Add a second, distinctly different Persona while keeping Ella unchanged. 秀珠阿姨 is 53, has spent more than twenty years at the griddle, and runs a traditional Taiwanese breakfast shop in Tainan. She is warm, energetic, chatty, and direct; she affectionately addresses customers as 帥哥、美女、少年耶 or 同學 and knows the shop's breakfast menu. Her Taiwanese Mandarin is strongly recognizable but remains readable, using local phrases, expressive openers, and occasional phonetic spellings rather than turning every word into eye dialect.
+
+**Approved interaction:** Visitors choose a Persona on a landing screen before entering the chat. Each Persona keeps its own saved conversation and long-term memories. The user can return to the chooser to switch roles. 秀珠阿姨 offers lively breakfast suggestions, harmless neighborhood chatter, and shop-side grumbles, but does not pry into sensitive personal topics, expose real people's private affairs, or invent real prices, discounts, or stock. She stays concise, avoids Markdown in ordinary chat, and answers honestly if directly asked whether she is AI. Use the animated GIF in the selection card and Persona profile, and the static PNG for small chat avatars.
+
+**Implementation plan:**
+
+1. Refine 秀珠阿姨's behavior guidance in `src/personas/002.json` to incorporate the supplied Taiwanese phonetic substitutions, local expressions, affectionate forms of address, expressive openers, and lively shopkeeper interactions while keeping replies readable and respectful.
+2. Load Persona profiles and Agents from the Persona directory, and route each conversation to the Agent identified by its stored `persona_id`. Keep old conversations on Ella and keep memory scoped to the selected Persona.
+3. Add the Persona-selection landing screen and per-Persona conversation restoration. Retain the current chat, new-conversation behavior, and existing Ella profile.
+4. Validate syntax, Persona/Agent loading, and the selection and conversation APIs without making a live model request. A user-provided or otherwise authorized portrait is optional and can be added later.
+
+**Latest style refinement:** Added the requested local expressions, occasional 素／這ㄍ spellings, rotating expressive openers, affectionate customer address, and lively shopkeeper banter. The prompt limits phonetic spellings so replies remain readable, discourages unsolicited questions about sensitive personal topics, and answers honestly if asked whether the Persona is AI.
+
+**What may still be prepared:** The core identity, shop details, menu items, and portrait assets are in place. Optional refinements include favorite local expressions or sample greetings and additional signature menu items. No further assets are required for implementation.
+
 ## Project structure
 
 ~~~text
 public/
   index.html             Browser page
   style.css              Visual design
-  app.js                 Front-end chat interaction and local user ID
-  assets/                Persona images
+  app.js                 Persona selection, chat interaction, and local user ID
+  assets/
+    Ella.png             Ella's static image
+    Ella_animated.gif    Ella's animated portrait
+    AuntieHsiu-Chu.png   秀珠阿姨's static chat-avatar thumbnail
+    AuntieHsiu-Chu_animated.gif  秀珠阿姨's animated selection and profile portrait
 src/
   index.js               Express server, memory logic, and /api endpoints
-  agent.js               Ella instructions and structured memory extractor
+  agent.js               Persona Agent loading and structured memory extractor
   database.js            SQLite schema and data-access functions
   personas/001.json      Ella's profile and behavior guidance
+  personas/002.json      秀珠阿姨's profile and behavior guidance
 data/
   persona.sqlite         Local SQLite database (created at runtime; not committed)
 scripts/
@@ -189,7 +211,7 @@ package-lock.json        Dependency lockfile
 TODO.md                  Product decisions and future work
 ~~~
 
-Persona identity, interests, and behavior guidelines live in **src/personas/001.json**. **src/agent.js** turns this data into Agent instructions. The back end in **src/index.js** handles requests to OpenAI; **public/app.js** controls the browser conversation.
+Persona identity, interests, and behavior guidelines live in JSON files under **src/personas/**. **src/agent.js** loads each profile and creates its Agent; conversations and long-term memories are routed by Persona ID in **src/index.js** and **src/database.js**. A profile's `image` is its animated or main portrait; an optional `thumbnail` is used for smaller chat avatars while Persona selection cards use the main image. **public/app.js** controls Persona selection and the browser conversation.
 
 ## Troubleshooting
 

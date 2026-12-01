@@ -11,67 +11,81 @@
     <header class="app-header">
       <div>
         <p class="eyebrow">AI Persona</p>
-        <h1>Interview a simulated participant</h1>
+        <h1>Choose a Persona and start chatting</h1>
       </div>
+      <span class="demo-badge">Persona demo</span>
       <div class="header-actions">
-        <button id="newConversationButton" class="secondary-button" type="button">
+        <button id="choosePersonaButton" class="secondary-button" type="button" hidden>
+          Choose Persona
+        </button>
+        <button id="newConversationButton" class="secondary-button" type="button" hidden>
           New conversation
         </button>
-        <span class="demo-badge">Memory demo</span>
       </div>
     </header>
 
-    <section class="persona-card" aria-labelledby="persona-name">
-      <div class="portrait-frame">
-        <img
-          id="personaPortrait"
-          class="persona-portrait"
-          alt=""
-        />
+    <section class="persona-picker" id="personaPicker" aria-labelledby="persona-picker-heading">
+      <div class="persona-picker-intro">
+        <p class="eyebrow">Choose your conversation</p>
+        <h2 id="persona-picker-heading">Who would you like to talk with?</h2>
+        <p>Each Persona keeps a separate conversation and memory.</p>
       </div>
+      <div class="persona-options" id="personaOptions">
+        <p id="personaPickerStatus">Loading Personas...</p>
+      </div>
+    </section>
 
-      <div class="persona-details">
-        <div class="persona-heading">
-          <div>
-            <h2 id="persona-name">Loading persona...</h2>
-            <p class="persona-meta" id="personaMeta"></p>
-          </div>
-          <div class="status" id="personaStatus">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="statusText">Loading...</span>
-          </div>
+    <div class="chat-experience" id="chatExperience" hidden>
+      <section class="persona-card" aria-labelledby="persona-name">
+        <div class="portrait-frame">
+          <img id="personaPortrait" class="persona-portrait" alt="" hidden />
+          <span class="persona-portrait-fallback" id="personaPortraitFallback" hidden></span>
         </div>
 
-        <p class="persona-summary" id="personaSummary"></p>
-      </div>
-    </section>
-
-    <section class="chat-card" aria-label="Conversation with persona">
-      <div class="conversation" id="conversation" aria-live="polite">
-        <article class="message-row persona-message-row">
-          <img id="initialAvatar" class="message-avatar" alt="" />
-          <div class="message-block">
-            <span class="message-author" id="initialAuthor">Persona</span>
-            <div class="message-bubble persona-bubble" id="initialMessage">
-              Loading persona...
+        <div class="persona-details">
+          <div class="persona-heading">
+            <div>
+              <h2 id="persona-name">Loading persona...</h2>
+              <p class="persona-meta" id="personaMeta"></p>
+            </div>
+            <div class="status" id="personaStatus">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="statusText">Loading...</span>
             </div>
           </div>
-        </article>
-      </div>
 
-      <form class="composer" id="chatForm">
-        <label class="sr-only" for="promptInput">Ask the persona something</label>
-        <textarea
-          id="promptInput"
-          name="prompt"
-          rows="1"
-          placeholder="Ask something..."
-          autocomplete="off"
-        ></textarea>
-        <button id="sendButton" type="submit">Send</button>
-      </form>
-      <p class="composer-hint">Press Enter to send · Shift + Enter for a new line · Memory is stored locally for this browser</p>
-    </section>
+          <p class="persona-summary" id="personaSummary"></p>
+        </div>
+      </section>
+
+      <section class="chat-card" aria-label="Conversation with persona">
+        <div class="conversation" id="conversation" aria-live="polite">
+          <article class="message-row persona-message-row">
+            <img id="initialAvatar" class="message-avatar" alt="" hidden />
+            <span class="message-avatar persona-avatar-fallback" id="initialAvatarFallback" hidden></span>
+            <div class="message-block">
+              <span class="message-author" id="initialAuthor">Persona</span>
+              <div class="message-bubble persona-bubble" id="initialMessage">
+                Loading persona...
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <form class="composer" id="chatForm">
+          <label class="sr-only" for="promptInput">Ask the persona something</label>
+          <textarea
+            id="promptInput"
+            name="prompt"
+            rows="1"
+            placeholder="Ask something..."
+            autocomplete="off"
+          ></textarea>
+          <button id="sendButton" type="submit">Send</button>
+        </form>
+        <p class="composer-hint">Press Enter to send · Shift + Enter for a new line · Memory is stored locally for this browser</p>
+      </section>
+    </div>
   </main>
 
   <script type="module" src="./app.js"></script>
