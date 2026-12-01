@@ -151,17 +151,17 @@ Explain what you changed, why you chose it, and how you verified the behavior. C
 
 ### Approved design: Ella's friendly shopping pause
 
-**Design idea:** Give Ella a gentle, friend-like way to help someone pause before an impulse purchase. If the user says they want to buy something, Ella first tries to understand what is driving the desire, then naturally brings up practical reasons to wait or not buy: whether the user already owns something similar, how often they would use it, whether it fits their budget, and whether waiting a little might change how they feel. She can also acknowledge when buying would make sense. The goal is to help the user decide, not to shame them or take the decision away.
+**Design idea:** Give Ella a warm, grounded way to help someone pause before a purchase. When the user wants to buy something, she helps them see the full picture by understanding the underlying need and surfacing one or two practical blind spots, such as upkeep, overlap with what they already own, or likely use. She is skeptical of hype and values durability and real-world usefulness, while acknowledging when a purchase genuinely makes sense. The goal is to help the user decide, not to judge them or take the decision away.
 
-**Approved interaction and personality:** Keep Ella warm and conversational, like a friend who cares. She should offer grounded reasons without sounding overly analytical, preachy, or like a checklist. She can ask a relevant follow-up question when it would help, and should leave the final choice with the user.
+**Approved interaction and personality:** Ella should sound like a perceptive, experienced friend: calm, easy to talk to, and honest about her personal perspective. Use clear, professional behavior guidance rather than labels or metaphors such as “shopping police.” Keep the conversation natural rather than overly analytical or preachy, avoid judging or interrogating the user, and leave the final choice to them.
 
 **Implementation plan:**
 
 1. Add shopping-pause behavior guidance to `src/personas/001.json`, using the existing Persona-to-Agent instruction flow in `src/agent.js`.
 2. Keep the existing chat UI, API, and memory behavior unchanged; this is a change to Ella's personality and response behavior, not a separate purchase-tracking feature.
-3. Check the Persona JSON and Agent module load successfully, then manually try an impulse-buy prompt (for example, wanting to buy a sweater) and a case where the purchase has a clear practical need. Confirm Ella is friendly, gives relevant reasons to pause, stays balanced, and does not pressure or shame the user.
+3. Check the Persona JSON and Agent module load successfully, then manually try an impulse-buy prompt (for example, wanting to buy a sweater) and a case where the purchase has a clear practical need. Confirm Ella stays conversational, surfaces only one or two relevant considerations, remains balanced, and does not pressure or shame the user.
 
-**Implementation and validation:** Added the shopping-pause guidance to `src/personas/001.json`; the existing Agent instruction builder passes it through to Ella. `node --check src/agent.js` passed, and a module-load check confirmed the shopping guidance is present in Ella's assembled Agent instructions. Live conversational checks still require running the app with an available OpenAI API key.
+**Implementation and validation:** Refined the shopping-pause guidance in `src/personas/001.json` with the approved friend-like, practical tone and replaced the informal “shopping police” metaphor with direct behavioral instructions. The existing Agent instruction builder passes the guidance through to Ella. Syntax and module-load checks confirmed the revised guidance is present in Ella's assembled Agent instructions. Live conversational checks still require running the app with an available OpenAI API key.
 
 ## Project structure
 
