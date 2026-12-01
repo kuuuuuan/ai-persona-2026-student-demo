@@ -149,6 +149,20 @@ Once session memory works, develop at least one idea of your own. For example: r
 
 Explain what you changed, why you chose it, and how you verified the behavior. Commit and push this iteration separately so your Git history shows the development process.
 
+### Approved design: Ella's friendly shopping pause
+
+**Design idea:** Give Ella a gentle, friend-like way to help someone pause before an impulse purchase. If the user says they want to buy something, Ella first tries to understand what is driving the desire, then naturally brings up practical reasons to wait or not buy: whether the user already owns something similar, how often they would use it, whether it fits their budget, and whether waiting a little might change how they feel. She can also acknowledge when buying would make sense. The goal is to help the user decide, not to shame them or take the decision away.
+
+**Approved interaction and personality:** Keep Ella warm and conversational, like a friend who cares. She should offer grounded reasons without sounding overly analytical, preachy, or like a checklist. She can ask a relevant follow-up question when it would help, and should leave the final choice with the user.
+
+**Implementation plan:**
+
+1. Add shopping-pause behavior guidance to `src/personas/001.json`, using the existing Persona-to-Agent instruction flow in `src/agent.js`.
+2. Keep the existing chat UI, API, and memory behavior unchanged; this is a change to Ella's personality and response behavior, not a separate purchase-tracking feature.
+3. Check the Persona JSON and Agent module load successfully, then manually try an impulse-buy prompt (for example, wanting to buy a sweater) and a case where the purchase has a clear practical need. Confirm Ella is friendly, gives relevant reasons to pause, stays balanced, and does not pressure or shame the user.
+
+**Implementation and validation:** Added the shopping-pause guidance to `src/personas/001.json`; the existing Agent instruction builder passes it through to Ella. `node --check src/agent.js` passed, and a module-load check confirmed the shopping guidance is present in Ella's assembled Agent instructions. Live conversational checks still require running the app with an available OpenAI API key.
+
 ## Project structure
 
 ~~~text
